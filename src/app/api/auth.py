@@ -23,7 +23,6 @@ async def register(user: UserCreate, users: UsersRepository = Depends(get_users_
     return UserOut(id=str(user_obj["_id"]), email=user_obj["email"])
 
 
-@router.post("/login", response_model=TokenResponse)
 from fastapi.security import OAuth2PasswordRequestForm
 
 @router.post("/jwt/login", response_model=TokenResponse)
