@@ -13,12 +13,11 @@ router = APIRouter()
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    # Проверка на существование email
-    existing = await users.get_by_email(user.email)
+    existing = await users.get_by_email(user.email)     #проверяем есть ли такой email
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    # Хеширование пароля
-    password_hash = hash_password(user.password)
+
+    password_hash = hash_password(user.password)     #Хешируем пароль
     user_obj = await users.create({"email": user.email, "password_hash": password_hash})
     return UserOut(id=str(user_obj["_id"]), email=user_obj["email"])
 
@@ -32,3 +31,5 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRe
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     token = create_access_token(sub=str(db_user["_id"]))
     return TokenResponse(access_token=token, token_type="bearer", expires_in=settings.JWT_EXPIRE_MINUTES)
+
+
