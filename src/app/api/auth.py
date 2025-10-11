@@ -13,9 +13,23 @@ router = APIRouter()
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    raise NotImplementedError("Реализуй эндпоинт регистрации.")
+    # Проверка на существование email
+    existing = await users.get_by_email(user.email)
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+    # Хеширование пароля
+    password_hash = hash_password(user.password)
+    user_obj = await users.create({"email": user.email, "password_hash": password_hash})
+    return UserOut(id=str(user_obj["_id"]), email=user_obj["email"])
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    raise NotImplementedError("Реализуй эндпоинт логина.")
+from fastapi.security import OAuth2PasswordRequestForm
+
+@router.post("/jwt/login", response_model=TokenResponse)
+async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRepository = Depends(get_users_repo)):
+    db_user = await users.get_by_email(form_data.username)
+    if not db_user or not verify_password(form_data.password, db_user["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    token = create_access_token(sub=str(db_user["_id"]))
+    return TokenResponse(access_token=token, token_type="bearer", expires_in=settings.JWT_EXPIRE_MINUTES)
