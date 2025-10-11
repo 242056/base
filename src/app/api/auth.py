@@ -18,8 +18,8 @@ async def register(user: UserCreate, users: UsersRepository = Depends(get_users_
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
     password_hash = hash_password(user.password)     #Хешируем пароль
-    user_obj = await users.create({"email": user.email, "password_hash": password_hash})
-    return UserOut(id=str(user_obj["_id"]), email=user_obj["email"])
+    user_obj = await users.create(user.email, password_hash)
+    return UserOut(id=str(user_obj["id"]), email=user.email)
 
 
 from fastapi.security import OAuth2PasswordRequestForm
@@ -29,7 +29,7 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRe
     db_user = await users.get_by_email(form_data.username)
     if not db_user or not verify_password(form_data.password, db_user["password_hash"]):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    token = create_access_token(sub=str(db_user["_id"]))
+    token = create_access_token(sub=str(db_user["id"]))
     return TokenResponse(access_token=token, token_type="bearer", expires_in=settings.JWT_EXPIRE_MINUTES)
 
 
