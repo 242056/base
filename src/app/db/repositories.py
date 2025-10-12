@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Optional, Protocol
 
 from bson import ObjectId
@@ -70,11 +70,12 @@ class MotorTasksRepository(TasksRepository):
 
     @staticmethod
     def _to_public(doc: dict[str, Any]) -> TaskDict:
+        from datetime import datetime
         return {
             "id": str(doc["_id"]),
             "user_id": str(doc["user_id"]),
             "title": doc["title"],
-            "date": doc["date"],
+            "date": doc["date"].date() if isinstance(doc.get("date"), datetime) else None,  # Возвращает None, если date некорректно
             "type": doc["type"],
             "status": doc["status"],
             "source": doc.get("source", "local"),
@@ -82,15 +83,21 @@ class MotorTasksRepository(TasksRepository):
         }
 
     async def create(self, user_id: str, data: TaskDict) -> TaskDict:
+        from datetime import datetime
         doc = {
             "user_id": ObjectId(user_id),
             "title": data["title"],
-            "date": data["date"],  # YYYY-MM-DD
+            "date": datetime.combine(data["date"], datetime.min.time()) if "date" in data and data["date"] is not None else None,  # Преобразование даты
             "type": data.get("type", "task"),
             "status": data.get("status", "todo"),
             "source": data.get("source", "local"),
             "meta": data.get("meta", {}),
         }
+
+        # Убедиться, что meta.source_id не является null
+        if "source_id" not in doc["meta"] or doc["meta"]["source_id"] is None:
+            doc["meta"]["source_id"] = str(ObjectId())
+
         res = await self.coll.insert_one(doc)
         inserted = await self.coll.find_one({"_id": res.inserted_id})
         assert inserted
@@ -103,9 +110,10 @@ class MotorTasksRepository(TasksRepository):
     async def list(
         self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None, q: Optional[str] = None
     ) -> list[TaskDict]:
+        from datetime import datetime
         query: dict[str, Any] = {"user_id": ObjectId(user_id)}
         if date_eq:
-            query["date"] = date_eq.isoformat()
+            query["date"] = datetime.combine(date_eq, datetime.min.time())  # Преобразование date_eq в datetime.datetime
         if type_eq:
             query["type"] = type_eq
         if q:
@@ -115,6 +123,10 @@ class MotorTasksRepository(TasksRepository):
         return docs
 
     async def update(self, user_id: str, task_id: str, patch: dict[str, Any]) -> Optional[TaskDict]:
+        from datetime import datetime
+        if "date" in patch and patch["date"] is not None:
+            patch["date"] = datetime.combine(patch["date"], datetime.min.time())
+
         res = await self.coll.find_one_and_update(
             {"_id": ObjectId(task_id), "user_id": ObjectId(user_id)},
             {"$set": patch},
@@ -132,7 +144,7 @@ class MotorTasksRepository(TasksRepository):
             return 0, []
         for it in items:
             it["user_id"] = ObjectId(user_id)
-        # Используем upsert по уникальному индексу meta.source_id+user_id (создан при старте)
+       
         inserted: list[TaskDict] = []
         for it in items:
             res = await self.coll.update_one(

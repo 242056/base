@@ -20,7 +20,8 @@ async def create_task(
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
-    raise NotImplementedError("Реализуй эндпоинт создания задачи.")
+    task = await tasks.create(user_id=user["id"], data=payload.dict())
+    return task
 
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(
@@ -30,14 +31,15 @@ async def list_tasks(
     type: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
 ):
-    raise NotImplementedError("Реализуй эндпоинт получения списка задач.")
-
+    tasks_list = await tasks.list(user_id=user["id"], date_eq=date, type_eq=type, q=q)
+    return tasks_list
 
 @router.get("/{task_id}", response_model=TaskOut)
 async def get_task(task_id: str, tasks: TasksRepository = Depends(get_tasks_repo), user=Depends(get_current_user)):
-    raise NotImplementedError("Реализуй эндпоинт получения задачи по id.")
-
-
+    task = await tasks.get(user_id=user["id"], task_id=task_id)
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    return task
 
 @router.patch("/{task_id}", response_model=TaskOut)
 async def update_task(
@@ -46,9 +48,13 @@ async def update_task(
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
-    raise NotImplementedError("Реализуй эндпоинт обновления данных в задаче по id.")
-
+    task = await tasks.update(user_id=user["id"], task_id=task_id, patch=patch.dict(exclude_unset=True))
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    return task
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task(task_id: str, tasks: TasksRepository = Depends(get_tasks_repo), user=Depends(get_current_user)):
-    raise NotImplementedError("Реализуй эндпоинт удаления задачи.")
+    success = await tasks.delete(user_id=user["id"], task_id=task_id)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
