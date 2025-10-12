@@ -3,11 +3,21 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
+import requests
+
 NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
 
 
-async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict[str, Any]]:
-    raise NotImplementedError("Реализуй  функционал получения данных из NagerAPI.")
+def fetch_nager_public_holidays(year: int, country: str) -> List[Dict[str, Any]]:
+    url = f"{NAGER_BASE_URL}/{year}/{country}"
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        return response.json()
+    except requests.HTTPError as e:
+        raise ValueError(f"Failed to fetch public holidays: {response.text}")
+    except requests.RequestException as e:
+        raise ValueError(f"Request error: {str(e)}")
 
 
 _slug_non_alnum = re.compile(r"[^a-z0-9]+")

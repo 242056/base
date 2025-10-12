@@ -19,4 +19,16 @@ async def import_nager(
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
-    raise NotImplementedError("Реализуй эндпоинт интеграции NagerAPI (hint: Логика работы с API схожа с логикой из проекта 1).")
+    try:
+        holidays = fetch_nager_public_holidays(year, country)
+        normalized_holidays = [normalize_nager_item(item, country) for item in holidays]
+        #дедупликация
+        inserted_count, inserted_items = await tasks.insert_many_nager(user_id=user["id"], items=normalized_holidays)
+        return {
+            "inserted_count": inserted_count,
+            "inserted_items": inserted_items,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Unexpected error occurred.")
