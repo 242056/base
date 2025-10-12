@@ -49,6 +49,11 @@ class MotorUsersRepository(UsersRepository):
         }
 
     async def create(self, email: str, password_hash: str) -> UserDict:
+        # Проверка на существование email
+        existing_user = await self.get_by_email(email)
+        if existing_user:
+            raise ValueError("Email already registered")
+
         doc = {"email": email, "password_hash": password_hash}
         res = await self.coll.insert_one(doc)
         created = await self.coll.find_one({"_id": res.inserted_id})

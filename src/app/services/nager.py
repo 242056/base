@@ -36,6 +36,13 @@ def slugify(text: str, *, max_len: int = 40) -> str:
 def normalize_nager_item(item: Dict[str, Any], country: str) -> Dict[str, Any]:
     title = str(item.get("localName") or item.get("name") or "").strip() or "Holiday"
     date_iso = str(item.get("date") or "")[:10]
+
+    # Проверка корректности данных
+    if not date_iso:
+        raise ValueError("Invalid date format in Nager.Date response")
+    if not title:
+        raise ValueError("Invalid title in Nager.Date response")
+
     slug = slugify(title)
     source_id = f"nager_{country}_{date_iso}_{slug}"
     return {
