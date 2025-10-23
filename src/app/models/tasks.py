@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, constr
+from pydantic import BaseModel, constr, Field
 
 AllowedType = Literal["task", "meeting", "deadline", "holiday", "news"]
 AllowedStatus = Literal["todo", "done"]
@@ -28,4 +28,36 @@ class TaskOut(BaseModel):
     date: date
     type: AllowedType
     status: AllowedStatus
-    source: Literal["local", "nager"] = "local"
+    source: Literal["local", "nager", "open-meteo", "spaceflight"] = "local"
+
+
+
+class ImportTaskOut(BaseModel):
+    id: str
+    title: str
+    date: date
+    type: AllowedType
+    status: AllowedStatus
+    source: str
+
+
+class ImportResult(BaseModel):
+    imported: int
+    skipped: int
+    details: list[ImportTaskOut]
+    errors: list[str] = []
+
+
+class WeatherImportRequest(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    days: int = Field(default=3, ge=1, le=7)
+    hot_from: float = 25.0
+    cold_to: float = 0.0
+
+
+
+class NewsImportRequest(BaseModel):
+    q: constr(min_length=1)
+    from_: Optional[date] = Field(default=None, alias="from")
+    limit: int = Field(default=20, ge=1, le=50)
