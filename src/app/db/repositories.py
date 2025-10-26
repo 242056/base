@@ -33,6 +33,18 @@ class TasksRepository(Protocol):
     async def delete(self, user_id: str, task_id: str) -> bool: ...
     async def insert_many_nager(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]: ...
 
+    async def insert_many_generic(
+            self,
+            user_id: str,
+            items: list[TaskDict]
+    ) -> tuple[int, list[TaskDict]]:
+        """
+        Универсальный метод вставки с дедупликацией по meta.source_id.
+
+        Логика аналогична insert_many_nager, но работает для любых источников.
+        """
+        # ... реализация аналогична insert_many_nager
+        ...
 
 # ===== Motor implementations =====
 class MotorUsersRepository(UsersRepository):
@@ -163,6 +175,54 @@ class MotorTasksRepository(TasksRepository):
                     inserted.append(self._to_public(doc))
         return len(inserted), inserted
 
+    async def insert_many_generic(
+            self,
+            user_id: str,
+            items: list[TaskDict]
+    ) -> tuple[int, list[TaskDict]]:
+
+        from datetime import datetime
+
+        if not items:
+            return 0, []
+
+        documents = []
+        existing_source_ids = set()
+
+        source_ids = [item["meta"]["source_id"] for item in items if item.get("meta", {}).get("source_id")]
+        if source_ids:
+            cursor = self.coll.find(
+                {
+                    "user_id": ObjectId(user_id),
+                    "meta.source_id": {"$in": source_ids}
+                },
+                {"meta.source_id": 1}
+            )
+            existing = await cursor.to_list(length=None)
+            existing_source_ids = {doc["meta"]["source_id"] for doc in existing}
+
+        inserted_docs = []
+        for item in items:
+            source_id = item.get("meta", {}).get("source_id")
+            if source_id and source_id in existing_source_ids:
+                continue
+            doc = {
+                "_id": ObjectId(),
+                "user_id": ObjectId(user_id),
+                "title": item["title"],
+                "date": datetime.combine(item["date"], datetime.min.time()) if item.get("date") else None,
+                "type": item.get("type", "task"),
+                "status": item.get("status", "todo"),
+                "source": item.get("source", "local"),
+                "meta": item.get("meta", {})
+            }
+            documents.append(doc)
+            inserted_docs.append(self._to_public(doc))
+        if documents:
+            await self.coll.insert_many(documents)
+
+        return len(inserted_docs), inserted_docs
+
 
 # ===== In-memory repositories для тестов =====
 class InMemoryUsersRepository(UsersRepository):
@@ -254,3 +314,40 @@ class InMemoryTasksRepository(TasksRepository):
             inserted.append(created)
             existing_source_ids.add(sid)
         return len(inserted), inserted
+
+    async def insert_many_generic(
+            self,
+            user_id: str,
+            items: list[TaskDict]
+    ) -> tuple[int, list[TaskDict]]:
+
+        if not items:
+            return 0, []
+
+        existing_source_ids = {
+            task["meta"]["source_id"]
+            for task in self._items.values()
+            if task["user_id"] == user_id and task.get("meta", {}).get("source_id")
+        }
+
+        inserted_docs = []
+        for item in items:
+            source_id = item.get("meta", {}).get("source_id")
+            if source_id and source_id in existing_source_ids:
+                continue
+            doc = {
+                "id": uuid.uuid4().hex,
+                "user_id": user_id,
+                "title": item["title"],
+                "date": item["date"].isoformat() if item.get("date") else None,
+                "type": item.get("type", "task"),
+                "status": item.get("status", "todo"),
+                "source": item.get("source", "local"),
+                "meta": item.get("meta", {})
+            }
+            self._items[doc["id"]] = doc
+            inserted_docs.append(doc)
+            if source_id:
+                existing_source_ids.add(source_id)
+
+        return len(inserted_docs), inserted_docs
