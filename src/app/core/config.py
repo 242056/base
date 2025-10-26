@@ -15,8 +15,8 @@ class Settings:
     JWT_EXPIRE_MINUTES: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
     PROJECT_DIR: Path = Path(__file__).resolve().parents[2]
     TEMPLATES_DIR: Path = PROJECT_DIR / "src" / "app" / "templates"
-    HTTP_TIMEOUT: int = os.getenv("HTTP_TIMEOUT", default="10")
-    HTTP_MAX_CONNECTIONS: int = os.getenv("HTTP_MAX_CONNECTIONS", default="10")
+    HTTP_TIMEOUT: int = int(os.getenv("HTTP_TIMEOUT", default="10"))
+    HTTP_MAX_CONNECTIONS: int = int(os.getenv("HTTP_MAX_CONNECTIONS", default="10"))
 
 
     @property
