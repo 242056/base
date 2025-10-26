@@ -1,65 +1,66 @@
 import httpx
 from typing import Any
 from src.app.core.http import create_http_client
+from src.app.external.base import ExternalImporter
 
-OPENMETEO_URL = "https://api.open-meteo.com/v1/forecast"
-RAIN_CODES = {51, 52, 53, 54, 55, 56, 57, 61, 62, 63, 64, 65, 66, 67, 80, 81, 82}
+WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
+class WeatherImporter(ExternalImporter):
+    """Импортер погоды из Open-Meteo API."""
 
-class WeatherImporter:
-    """Импортер погодных задач из Open-Meteo API."""
+    async def fetch_raw(self, **kwargs) -> dict | list:
+        lat = kwargs.get("lat")
+        lon = kwargs.get("lon")
+        days = kwargs.get("days", 7)
 
-    async def fetch_raw(self, lat: float, lon: float, days: int = 3) -> dict:
+        if not isinstance(lat, (int, float)) or not -90 <= lat <= 90:
+            raise ValueError("Parameter 'lat' must be a number between -90 and 90")
+        if not isinstance(lon, (int, float)) or not -180 <= lon <= 180:
+            raise ValueError("Parameter 'lon' must be a number between -180 and 180")
+        if not isinstance(days, int) or days < 1:
+            raise ValueError("Parameter 'days' must be a positive integer")
+
         params = {
             "latitude": lat,
             "longitude": lon,
-            "daily": "weathercode,temperature_2m_max,temperature_2m_min",
-            "forecast_days": days,
-            "timezone": "auto"
+            "daily": "temperature_2m_max,temperature_2m_min",
+            "forecast_days": days
         }
         async with create_http_client() as client:
-            response = await client.get(OPENMETEO_URL, params=params)
+            response = await client.get(WEATHER_URL, params=params)
             response.raise_for_status()
             return response.json()
 
-    def normalize(self, raw: dict, lat: float, lon: float, hot_from: float = 25.0, cold_to: float = 0.0, **kwargs) -> \
-    list[dict[str, Any]]:
+    def normalize(self, raw: dict | list, **kwargs) -> list[dict[str, Any]]:
+        lat = kwargs.get("lat", 0.0)
+        lon = kwargs.get("lon", 0.0)
+        hot_from = kwargs.get("hot_from", 25.0)
+        cold_to = kwargs.get("cold_to", 10.0)
+
         tasks = []
         daily = raw.get("daily", {})
         dates = daily.get("time", [])
-        codes = daily.get("weathercode", [])
-        temps_max = daily.get("temperature_2m_max", [])
-        temps_min = daily.get("temperature_2m_min", [])
+        temp_max = daily.get("temperature_2m_max", [])
+        temp_min = daily.get("temperature_2m_min", [])
 
-        for i, date_str in enumerate(dates):
-            if i < len(codes) and codes[i] in RAIN_CODES:
-                tasks.append({
-                    "title": "Взять зонт",
-                    "date": date_str,
-                    "type": "task",
-                    "status": "todo",
-                    "source": "open-meteo",
-                    "meta": {"source_id": f"openmeteo_{lat}_{lon}_{date_str}_rain"}
-                })
-
-            if i < len(temps_max) and temps_max[i] >= hot_from:
-                tasks.append({
-                    "title": "Пить больше воды",
-                    "date": date_str,
-                    "type": "task",
-                    "status": "todo",
-                    "source": "open-meteo",
-                    "meta": {"source_id": f"openmeteo_{lat}_{lon}_{date_str}_hot"}
-                })
-
-            if i < len(temps_min) and temps_min[i] <= cold_to:
-                tasks.append({
-                    "title": "Тёплая одежда",
-                    "date": date_str,
-                    "type": "task",
-                    "status": "todo",
-                    "source": "open-meteo",
-                    "meta": {"source_id": f"openmeteo_{lat}_{lon}_{date_str}_cold"}
-                })
-
+        for i, day in enumerate(dates):
+            temp = temp_max[i] if i < len(temp_max) else None
+            if temp is None:
+                continue
+            title = "Weather update"
+            if temp >= hot_from:
+                title = f"Hot day warning ({temp}°C)"
+            elif temp <= cold_to:
+                title = f"Cold day warning ({temp}°C)"
+            tasks.append({
+                "title": title,
+                "date": day,
+                "type": "weather",
+                "status": "todo",
+                "source": "openmeteo",
+                "meta": {
+                    "source_id": f"openmeteo_{lat}_{lon}_{day}",
+                    "source_url": ""
+                }
+            })
         return tasks

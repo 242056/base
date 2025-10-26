@@ -1,41 +1,48 @@
-import httpx
-from typing import Any, Optional
+from typing import Any
 from src.app.core.http import create_http_client
 import hashlib
 from datetime import date
+from src.app.external.base import ExternalImporter
 
 SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
 
+class NewsImporter(ExternalImporter):
+    async def fetch_raw(self, **kwargs) -> dict | list:
+        q = kwargs.get("q")
+        from_date = kwargs.get("from_date")
+        limit = kwargs.get("limit", 20)
 
-class NewsImporter:
-    """Импортер новостей из Spaceflight News API."""
+        if not q or not isinstance(q, str):
+            raise ValueError("Parameter 'q' must be a non-empty string")
 
-    async def fetch_raw(self, q: str, from_date: Optional[date] = None, limit: int = 20) -> dict:
         params = {"search": q, "limit": limit}
         if from_date:
+            if not isinstance(from_date, date):
+                raise ValueError("Parameter 'from_date' must be a date object")
             params["published_at_gte"] = from_date.isoformat()
+
         async with create_http_client() as client:
             response = await client.get(SPACEFLIGHT_URL, params=params)
             response.raise_for_status()
             return response.json()
 
-    def normalize(self, raw: dict, **kwargs) -> list[dict[str, Any]]:
+    def normalize(self, raw: dict | list, **kwargs) -> list[dict[str, Any]]:
         tasks = []
-        for article in raw.get("results", []):
-            article_id = article.get("id")
-            url = article.get("url", "")
-            source_id = f"spaceflight_{article_id}" if article_id else f"spaceflight_{hashlib.md5(url.encode()).hexdigest()[:8]}"
+        if isinstance(raw, dict):
+            for article in raw.get("results", []):
+                article_id = article.get("id")
+                url = article.get("url", "")
+                source_id = f"spaceflight_{article_id}" if article_id else f"spaceflight_{hashlib.md5(url.encode()).hexdigest()[:8]}"
 
-            tasks.append({
-                "title": article.get("title", "Untitled"),
-                "date": article.get("published_at", "")[:10],
-                "type": "news",
-                "status": "todo",
-                "source": "spaceflight",
-                "meta": {
-                    "source_id": source_id,
-                    "source_url": url
-                }
-            })
-
+                tasks.append({
+                    "title": article.get("title", "Untitled"),
+                    "date": article.get("published_at", "")[:10],
+                    "type": "news",
+                    "status": "todo",
+                    "source": "spaceflight",
+                    "meta": {
+                        "source_id": source_id,
+                        "source_url": url
+                    }
+                })
         return tasks
