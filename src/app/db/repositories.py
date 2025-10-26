@@ -92,7 +92,7 @@ class MotorTasksRepository(TasksRepository):
             "id": str(doc["_id"]),
             "user_id": str(doc["user_id"]),
             "title": doc["title"],
-            "date": doc["date"].date() if isinstance(doc.get("date"), datetime) else None,  # Возвращает None, если date некорректно
+            "date": doc["date"].date() if isinstance(doc.get("date"), datetime) else None,
             "type": doc["type"],
             "status": doc["status"],
             "source": doc.get("source", "local"),
@@ -210,7 +210,10 @@ class MotorTasksRepository(TasksRepository):
                 "_id": ObjectId(),
                 "user_id": ObjectId(user_id),
                 "title": item["title"],
-                "date": datetime.combine(item["date"], datetime.min.time()) if item.get("date") else None,
+                "date": datetime.combine(item["date"], datetime.min.time()) if isinstance(item.get("date"), date) else (
+                    datetime.combine(datetime.strptime(item["date"], "%Y-%m-%d").date(), datetime.min.time())
+                    if item.get("date") and isinstance(item["date"], str) else None
+                ),
                 "type": item.get("type", "task"),
                 "status": item.get("status", "todo"),
                 "source": item.get("source", "local"),

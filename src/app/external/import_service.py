@@ -30,6 +30,9 @@ async def execute_import(
     # Normalize
     normalized = importer.normalize(raw_data, **normalize_kwargs)
 
+    if not isinstance(normalized, list):
+        raise TypeError("Importer.normalize должен вернуть список")
+
     # Save
     inserted_count, inserted_docs = await tasks_repo.insert_many_generic(
         user_id=user_id,

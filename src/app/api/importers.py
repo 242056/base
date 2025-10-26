@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from src.app.core.deps import get_current_user
 from src.app.db.mongo import get_tasks_repo
-from src.app.db.repositories import TaskDict, TasksRepository
+from src.app.db.repositories import TasksRepository
 
 router = APIRouter()
 
@@ -46,6 +46,8 @@ async def import_nager(
         if e.response.status_code >= 500:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="External API server error")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid request to external API")
+    except pydantic.ValidationError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception:

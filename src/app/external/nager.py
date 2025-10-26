@@ -8,23 +8,27 @@ NAGER_URL = "https://date.nager.at/api/v3/PublicHolidays"
 class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
 
-    async def fetch_raw(self, **kwargs) -> dict | list:
+    async def fetch_raw(self, **kwargs: Any) -> dict | list:
         year = kwargs.get("year")
         country = kwargs.get("country")
-        if not year or not isinstance(year, int):
-            raise ValueError("Parameter 'year' must be an integer")
-        if not country or not isinstance(country, str) or len(country) != 2:
-            raise ValueError("Parameter 'country' must be a 2-letter ISO code")
+
+        if not isinstance(year, int) or not isinstance(country, str):
+            raise ValueError("неверные параметры year или country")
 
         async with create_http_client() as client:
             response = await client.get(f"{NAGER_URL}/{year}/{country}")
             response.raise_for_status()
             return response.json()
 
+
     def normalize(self, raw: dict | list, **kwargs) -> list[dict[str, Any]]:
+        if not isinstance(raw, list):
+            return []
         country = kwargs.get("country", "")
         tasks = []
         for holiday in raw:
+            if not isinstance(holiday, dict):
+                continue
             tasks.append({
                 "title": holiday.get("name", "Untitled"),
                 "date": holiday.get("date", ""),

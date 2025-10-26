@@ -13,13 +13,6 @@ class WeatherImporter(ExternalImporter):
         lon = kwargs.get("lon")
         days = kwargs.get("days", 7)
 
-        if not isinstance(lat, (int, float)) or not -90 <= lat <= 90:
-            raise ValueError("Parameter 'lat' must be a number between -90 and 90")
-        if not isinstance(lon, (int, float)) or not -180 <= lon <= 180:
-            raise ValueError("Parameter 'lon' must be a number between -180 and 180")
-        if not isinstance(days, int) or days < 1:
-            raise ValueError("Parameter 'days' must be a positive integer")
-
         params = {
             "latitude": lat,
             "longitude": lon,
