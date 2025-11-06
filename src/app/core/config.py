@@ -17,7 +17,11 @@ class Settings:
     TEMPLATES_DIR: Path = PROJECT_DIR / "src" / "app" / "templates"
     HTTP_TIMEOUT: int = int(os.getenv("HTTP_TIMEOUT", default="10"))
     HTTP_MAX_CONNECTIONS: int = int(os.getenv("HTTP_MAX_CONNECTIONS", default="10"))
-
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    APP_NAME: str = os.getenv("APP_NAME", "studplanner")
+    APP_ENV: str = os.getenv("APP_ENV", "dev")
+    CACHE_ENABLED: bool = os.getenv("CACHE_ENABLED", True)
+    CACHE_TTL_TASKS_SECONDS = 900
 
 
     @property
