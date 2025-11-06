@@ -19,6 +19,7 @@ class Settings:
     HTTP_MAX_CONNECTIONS: int = int(os.getenv("HTTP_MAX_CONNECTIONS", default="10"))
 
 
+
     @property
     def access_token_timedelta(self) -> timedelta:
         return timedelta(minutes=self.JWT_EXPIRE_MINUTES)
