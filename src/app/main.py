@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from starlette.responses import HTMLResponse
 from src.app.middleware.request_id import RequestTracingMiddleware
-
+from src.app.cache.redis import cache
 from src.app.api.auth import router as auth_router
 from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
@@ -55,13 +55,13 @@ async def ui_tasks():
 
 @app.on_event("startup")
 async def on_startup() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await init_mongo(app)
+    await cache.connect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await init_mongo(app)
 
 
 @app.on_event("shutdown")
 async def on_shutdown() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await close_mongo(app)
+    await cache.disconnect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await close_mongo(app)
