@@ -1,5 +1,4 @@
-from typing import Any, Callable, Optional
-from functools import wraps
+from typing import Optional
 
 from fastapi import Request
 
@@ -20,16 +19,14 @@ async def get_cached_response(
         (cached_value, is_hit)
     """
     try:
-        if force_refresh:
+        if force_refresh or not settings.CACHE_ENABLED:
             return None, False
         cached_data = await cache.get(cache_key)
         if cached_data is not None:
             return cached_data, True
-
         return None, False
-
     except Exception:
-        print("Ошибка. Продолжаем без кэша")
+        # Фоллбек: продолжаем без кеша
         return None, False
 
 
@@ -37,7 +34,6 @@ async def set_cached_response(cache_key: str, value: dict, ttl: int):
     """Сохраняет ответ в кеш."""
     try:
         await cache.set(cache_key, value, ttl)
-        return "Значение сохранено"
-
     except Exception:
-        return "Не удалось сохранить значение"
+        # Фоллбек: игнорируем ошибки кеша
+        pass

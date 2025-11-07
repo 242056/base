@@ -52,7 +52,7 @@ async def list_tasks(
     if q is not None:
         query_params["q"] = q
 
-    cache_key = cache._make_key_(
+    cache_key = cache._make_key(
         user_id=user["id"],
         method=request.method,
         path=request.url.path,

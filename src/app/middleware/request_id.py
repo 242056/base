@@ -1,4 +1,3 @@
-import time
 import uuid
 from time import perf_counter
 
@@ -7,13 +6,13 @@ from starlette.requests import Request
 
 
 class RequestTracingMiddleware(BaseHTTPMiddleware):
-    """Middleware для трассировки запросов."""
 
     async def dispatch(self, request: Request, call_next):
-        # Читаем или генерируем Request ID
-        if request["id"]:
-            request_id = request["id"]
-        else:
+        # Читаем X-Request-ID из заголовка, валидируем как UUID, иначе генерируем новый
+        header_val = request.headers.get("X-Request-ID")
+        try:
+            request_id = str(uuid.UUID(header_val)) if header_val else str(uuid.uuid4())
+        except Exception:
             request_id = str(uuid.uuid4())
 
         # Сохраняем в request.state для использования в маршрутах
@@ -23,7 +22,8 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         # Обрабатываем запрос (вызываем следующий middleware или маршрут)
         response = await call_next(request)
         # Вычисляем длительность в миллисекундах
-        duration_ms = perf_counter() - start
+        duration_ms = int((perf_counter() - start) * 1000)
+
         # Добавляем заголовки в ответ
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Response-Time"] = str(duration_ms)

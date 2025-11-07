@@ -1,9 +1,8 @@
 import hashlib
 import json
-from typing import Any, Optional
+from typing import Optional
 
 import redis.asyncio as aioredis
-import redis.exceptions
 
 from src.app.core.config import settings
 
@@ -15,27 +14,27 @@ class RedisCache:
         self.client: Optional[aioredis.Redis] = None
 
     async def connect(self):
-        self.client = aioredis.Redis(
-            host = settings.REDIS_URL,
-            port = 6379,
-            decode_responses = True)
-        try:
-            await self.client.ping()
+        """Подключение к Redis (идемпотентно). При отключенном кешe — no-op."""
+        if not settings.CACHE_ENABLED:
+            return None
+        if self.client is not None:
             return self.client
+        try:
+            self.client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+            # Проверим соединение, но без падения приложения при ошибке
+            await self.client.ping()
         except Exception:
-            raise redis.exceptions.RedisError("Ошибка подключения к Redis")
-
+            # Фоллбек: не используем кеш
+            self.client = None
+        return self.client
 
     async def disconnect(self):
         if self.client:
             try:
                 await self.client.close()
+            finally:
                 self.client = None
-                return "Redis отключен"
-            except Exception:
-                raise redis.exceptions.RedisError("Ошибка отключения от Redis")
-        else:
-            return "Redis уже отключен"
+        return None
 
     def _make_key(self, user_id: str, method: str, path: str, query_params: dict) -> str:
         """Формирует ключ кеша."""
@@ -47,26 +46,33 @@ class RedisCache:
         return f"cache:{settings.APP_ENV}:{user_id}:{method}:{path}:{query_hash}"
 
     async def get(self, key: str) -> Optional[dict]:
+        if not settings.CACHE_ENABLED:
+            return None
         try:
-            client = await self.connect()
-            raw_answer = await client.get(key)
-            answer = json.loads(raw_answer)
-            return answer
-
+            if self.client is None:
+                await self.connect()
+            if self.client is None:
+                return None
+            raw_answer = await self.client.get(key)
+            if raw_answer is None:
+                return None
+            return json.loads(raw_answer)
         except Exception:
-            return {}
-
+            return None
 
     async def set(self, key: str, value: dict, ttl: int):
         """Сохраняет значение в кеш с TTL."""
+        if not settings.CACHE_ENABLED:
+            return False
         try:
-            client = await self.connect()
-            await client.set(key, json.dumps(value), ex = ttl)
-            return "Значение сохранено"
-
+            if self.client is None:
+                await self.connect()
+            if self.client is None:
+                return False
+            await self.client.set(key, json.dumps(value, default=str), ex=ttl)
+            return True
         except Exception:
-            return "Не удалось сохранить значение"
-
+            return False
 
 
 # Глобальный экземпляр

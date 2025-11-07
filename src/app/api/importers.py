@@ -24,6 +24,7 @@ security = HTTPBearer()
 
 @router.post("/nager", response_model=ImportResult)
 async def import_nager(
+    request: Request,
     country: Annotated[str, Query(min_length=2, max_length=2, description="ISO-2")],
     year: Annotated[int, Query(ge=1900, le=2100)],
     tasks: TasksRepository = Depends(get_tasks_repo),
@@ -32,11 +33,12 @@ async def import_nager(
 ):
     try:
         importer = NagerImporter()
+        request_id = request.state.request_id
         result = await execute_import(
             importer=importer,
             user_id=user["id"],
             tasks_repo=tasks,
-            fetch_kwargs={"country": country, "year": year},
+            fetch_kwargs={"country": country, "year": year, "request_id": request_id},
             normalize_kwargs={"country": country}
         )
         return result
