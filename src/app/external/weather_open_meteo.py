@@ -6,12 +6,13 @@ from src.app.external.base import ExternalImporter
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
 class WeatherImporter(ExternalImporter):
-    """Импортер погоды из Open-Meteo API."""
+    """Импортер погоды из Open-Meteо API."""
 
     async def fetch_raw(self, **kwargs) -> dict | list:
         lat = kwargs.get("lat")
         lon = kwargs.get("lon")
         days = kwargs.get("days", 7)
+        request_id = kwargs.get("request_id")
 
         params = {
             "latitude": lat,
@@ -19,7 +20,7 @@ class WeatherImporter(ExternalImporter):
             "daily": "temperature_2m_max,temperature_2m_min",
             "forecast_days": days
         }
-        async with create_http_client() as client:
+        async with create_http_client(request_id=request_id) as client:
             response = await client.get(WEATHER_URL, params=params)
             response.raise_for_status()
             return response.json()

@@ -11,6 +11,7 @@ class NewsImporter(ExternalImporter):
         q = kwargs.get("q")
         from_date = kwargs.get("from_date")
         limit = kwargs.get("limit", 20)
+        request_id = kwargs.get("request_id")
 
         if not q or not isinstance(q, str):
             raise ValueError("Parameter 'q' must be a non-empty string")
@@ -21,7 +22,7 @@ class NewsImporter(ExternalImporter):
                 raise ValueError("Parameter 'from_date' must be a date object")
             params["published_at_gte"] = from_date.isoformat()
 
-        async with create_http_client() as client:
+        async with create_http_client(request_id=request_id) as client:
             response = await client.get(SPACEFLIGHT_URL, params=params)
             response.raise_for_status()
             return response.json()
