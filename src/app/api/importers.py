@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 
 from src.app.core.deps import get_current_user
 from src.app.db.mongo import get_tasks_repo
@@ -55,19 +55,19 @@ async def import_nager(
 
 @router.post("/weather", response_model=ImportResult)
 async def import_weather(
-    request: WeatherImportRequest,
+    request: Request,
+    request_body: WeatherImportRequest,
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
-    _=Depends(security),
 ):
     try:
-        importer = WeatherImporter()
+        request_id = request.state.request_id
         result = await execute_import(
-            importer=importer,
-            user_id=user["id"],
+            importer=WeatherImporter(),
             tasks_repo=tasks,
-            fetch_kwargs={"lat": request.lat, "lon": request.lon, "days": request.days},
-            normalize_kwargs={"lat": request.lat, "lon": request.lon, "hot_from": request.hot_from, "cold_to": request.cold_to}
+            user_id=user["id"],
+            fetch_kwargs={**request_body.dict(), "request_id": request_id},
+            normalize_kwargs=request_body.dict(),
         )
         return result
     except httpx.TimeoutException:
@@ -85,19 +85,19 @@ async def import_weather(
 
 @router.post("/news", response_model=ImportResult)
 async def import_news(
-    request: NewsImportRequest,
+    request: Request,
+    request_body: NewsImportRequest,
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
-    _=Depends(security),
 ):
     try:
-        importer = NewsImporter()
+        request_id = request.state.request_id
         result = await execute_import(
-            importer=importer,
-            user_id=user["id"],
+            importer=NewsImporter(),
             tasks_repo=tasks,
-            fetch_kwargs={"q": request.q, "from_date": request.from_, "limit": request.limit},
-            normalize_kwargs={}
+            user_id=user["id"],
+            fetch_kwargs={**request_body.dict(), "request_id": request_id},
+            normalize_kwargs=request_body.dict(),
         )
         return result
     except httpx.TimeoutException:
