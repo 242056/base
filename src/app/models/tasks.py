@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, constr, Field
 
-AllowedType = Literal["task", "meeting", "deadline", "holiday", "news"]
+AllowedType = Literal["task", "meeting", "deadline", "holiday", "news", "weather"]
 AllowedStatus = Literal["todo", "done"]
 
 

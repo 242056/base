@@ -4,7 +4,7 @@ import hashlib
 from datetime import date
 from src.app.external.base import ExternalImporter
 
-SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
+SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles/"
 
 class NewsImporter(ExternalImporter):
     async def fetch_raw(self, **kwargs) -> dict | list:
@@ -20,7 +20,7 @@ class NewsImporter(ExternalImporter):
         if from_date:
             if not isinstance(from_date, date):
                 raise ValueError("Parameter 'from_date' must be a date object")
-            params["published_at_gte"] = from_date.isoformat()
+            params["published_at_gte"] = f"{from_date.isoformat()}T00:00:00Z"
 
         async with create_http_client(request_id=request_id) as client:
             response = await client.get(SPACEFLIGHT_URL, params=params)

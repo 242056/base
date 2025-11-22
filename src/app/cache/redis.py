@@ -1,10 +1,13 @@
-import hashlib
 import json
+import logging
 from typing import Optional
 
 import redis.asyncio as aioredis
 
 from src.app.core.config import settings
+from src.app.cache.keys import make_cache_index_key
+
+logger = logging.getLogger("cache")
 
 
 class RedisCache:
@@ -36,15 +39,6 @@ class RedisCache:
                 self.client = None
         return None
 
-    def _make_key(self, user_id: str, method: str, path: str, query_params: dict) -> str:
-        """Формирует ключ кеша."""
-        # Сортируем query-параметры для стабильности
-        sorted_params = sorted(query_params.items())
-        query_str = "&".join(f"{k}={v}" for k, v in sorted_params)
-        query_hash = hashlib.sha256(query_str.encode()).hexdigest()[:16]
-
-        return f"cache:{settings.APP_ENV}:{user_id}:{method}:{path}:{query_hash}"
-
     async def get(self, key: str) -> Optional[dict]:
         if not settings.CACHE_ENABLED:
             return None
@@ -60,8 +54,10 @@ class RedisCache:
         except Exception:
             return None
 
-    async def set(self, key: str, value: dict, ttl: int):
-        """Сохраняет значение в кеш с TTL."""
+    async def set(self, key: str, value: dict, ttl: int, user_id: str, resource: str = "tasks") -> bool:
+        """
+        Сохраняет значение в кеш с TTL и добавляет ключ в индексное множество.
+        """
         if not settings.CACHE_ENABLED:
             return False
         try:
@@ -69,10 +65,62 @@ class RedisCache:
                 await self.connect()
             if self.client is None:
                 return False
-            await self.client.set(key, json.dumps(value, default=str), ex=ttl)
+
+            json_value = json.dumps(value, default=str)
+            
+            # Проверка размера (Cache Bloat prevention)
+            if len(json_value.encode("utf-8")) > settings.CACHE_MAX_BYTES:
+                logger.warning(f"Cache value too large for key {key}, skipping")
+                return False
+
+            # Используем pipeline для атомарности добавления в кеш и индекс
+            async with self.client.pipeline(transaction=True) as pipe:
+                await pipe.set(key, json_value, ex=ttl)
+                
+                # Добавляем ключ в индексное множество
+                index_key = make_cache_index_key(user_id, resource)
+                await pipe.sadd(index_key, key)
+                await pipe.expire(index_key, ttl) # Продлеваем жизнь индекса
+                
+                await pipe.execute()
+            
             return True
-        except Exception:
+        except Exception as e:
+            logger.error(f"Error setting cache for key {key}: {e}")
             return False
+
+    async def invalidate_user_cache(self, user_id: str, resource: str = "tasks") -> None:
+        """
+        Инвалидирует весь кеш пользователя для заданного ресурса.
+        Использует индексное множество для поиска ключей.
+        """
+        if not settings.CACHE_ENABLED:
+            return
+
+        try:
+            if self.client is None:
+                await self.connect()
+            if self.client is None:
+                return
+
+            index_key = make_cache_index_key(user_id, resource)
+            
+            # Получаем все ключи из индекса
+            keys_to_delete = await self.client.smembers(index_key)
+            
+            if not keys_to_delete:
+                return
+
+            # Атомарно удаляем ключи и сам индекс
+            async with self.client.pipeline(transaction=True) as pipe:
+                await pipe.delete(*keys_to_delete)
+                await pipe.delete(index_key)
+                await pipe.execute()
+                
+            logger.info(f"Invalidated {len(keys_to_delete)} keys for user {user_id} resource {resource}")
+
+        except Exception as e:
+            logger.error(f"Error invalidating cache for user {user_id}: {e}")
 
 
 # Глобальный экземпляр

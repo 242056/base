@@ -19,15 +19,12 @@ from src.app.db.mongo import close_mongo, init_mongo
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
     init_logging()
     await cache.connect()
     if os.getenv("DISABLE_MONGO_STARTUP") != "1":
         await init_mongo(app)
     
     yield
-    
-    # Shutdown
     if os.getenv("DISABLE_MONGO_STARTUP") != "1":
         await close_mongo(app)
     await cache.disconnect()
