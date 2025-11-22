@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,11 +17,29 @@ from src.app.core.logging import init_logging, stop_logging
 from src.app.db.mongo import close_mongo, init_mongo
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    init_logging()
+    await cache.connect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await init_mongo(app)
+    
+    yield
+    
+    # Shutdown
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await close_mongo(app)
+    await cache.disconnect()
+    stop_logging()
+
+
 app = FastAPI(
     title="Student Planner API",
     version="0.2.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -53,19 +72,3 @@ async def ui_tasks():
       <p>Откройте DevTools и выполните авторизацию через API, затем <code>GET /tasks</code>.</p>
     </body></html>"""
     return HTMLResponse(html)
-
-
-@app.on_event("startup")
-async def on_startup() -> None:
-    init_logging()
-    await cache.connect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await init_mongo(app)
-
-
-@app.on_event("shutdown")
-async def on_shutdown() -> None:
-    await cache.disconnect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await close_mongo(app)
-    stop_logging()
