@@ -29,6 +29,56 @@ class ContextCatchFilter(logging.Filter):
         return True
 
 
+class JSONFormatter(logging.Formatter):
+    """
+    Форматер для структурированного JSON-логирования.
+    
+    Формирует JSON-объект с полями:
+    - time: время события в ISO 8601
+    - level: уровень логирования
+    - logger: имя логгера
+    - message: текстовое сообщение
+    - request_id: ID запроса из контекста
+    - user_id: ID пользователя из контекста
+    - method, path, status, duration_ms: HTTP-контекст (если есть)
+    - error, stack: информация об ошибках (если есть exc_info)
+    """
+    
+    def format(self, record: logging.LogRecord) -> str:
+        import json
+        from datetime import datetime
+        
+        # Базовые поля
+        log_obj = {
+            "time": datetime.utcfromtimestamp(record.created).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "request_id": getattr(record, "request_id", "system"),
+            "user_id": getattr(record, "user_id", "system"),
+        }
+        
+        # HTTP-контекст (если есть)
+        if hasattr(record, "method"):
+            log_obj["method"] = record.method
+        if hasattr(record, "path"):
+            log_obj["path"] = record.path
+        if hasattr(record, "status"):
+            log_obj["status"] = record.status
+        if hasattr(record, "duration_ms"):
+            log_obj["duration_ms"] = record.duration_ms
+            
+        # Информация об ошибках
+        if record.exc_info:
+            log_obj["error"] = record.exc_info[0].__name__ if record.exc_info[0] else "Unknown"
+            if record.exc_text:
+                log_obj["stack"] = record.exc_text
+            else:
+                log_obj["stack"] = self.formatException(record.exc_info)
+        
+        return json.dumps(log_obj, ensure_ascii=False)
+
+
 class SensitiveDataFilter(logging.Filter):
     """
     Маскирует чувствительные данные (пароли, токены) в логах.
@@ -84,13 +134,7 @@ def init_logging() -> None:
     handlers.append(file_handler)
 
     if settings.LOG_FORMAT == "json":
-        
-        formatter = jsonlogger.JsonFormatter(
-            fmt="%(asctime)s %(levelname)s %(name)s %(message)s %(request_id)s %(user_id)s",
-            rename_fields={"asctime": "time", "levelname": "level", "name": "logger"},
-            datefmt="%Y-%m-%dT%H:%M:%S.%fZ",
-            json_ensure_ascii=False
-        )
+        formatter = JSONFormatter()
     else:
         formatter = logging.Formatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

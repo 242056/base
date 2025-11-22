@@ -1,3 +1,3 @@
-from src.app.core.logging import ContextCatchFilter
+from src.app.core.logging import ContextCatchFilter, JSONFormatter
 
-__all__ = ["ContextCatchFilter"]
+__all__ = ["ContextCatchFilter", "JSONFormatter"]
