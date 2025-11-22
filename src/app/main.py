@@ -3,11 +3,15 @@ from __future__ import annotations
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from starlette.responses import HTMLResponse
+import logging
+
 from src.app.middleware.request_id import RequestTracingMiddleware
+from src.app.middleware.logging import LoggingMiddleware
 from src.app.cache.redis import cache
 from src.app.api.auth import router as auth_router
 from src.app.api.importers import router as import_router
@@ -39,6 +43,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger = logging.getLogger("api")
+    logger.error(
+        "Unhandled exception",
+        exc_info=exc,
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+        }
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal Server Error"}
+    )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ALLOW_ORIGINS", "*").split(","),
@@ -47,6 +67,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(LoggingMiddleware)
 app.add_middleware(RequestTracingMiddleware)
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
