@@ -82,8 +82,8 @@ async def import_weather(
             importer=WeatherImporter(),
             tasks_repo=tasks,
             user_id=user["id"],
-            fetch_kwargs={**request_body.dict(), "request_id": request_id},
-            normalize_kwargs=request_body.dict(),
+            fetch_kwargs={**request_body.model_dump(), "request_id": request_id},
+            normalize_kwargs=request_body.model_dump(),
         )
         
         # Инвалидация кеша
@@ -121,7 +121,7 @@ async def import_news(
 ):
     try:
         request_id = request.state.request_id
-        data = request_body.dict()
+        data = request_body.model_dump()
         result = await execute_import(
             importer=NewsImporter(),
             tasks_repo=tasks,

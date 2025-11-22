@@ -23,8 +23,4 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             )
             return response
         except Exception as e:
-            # Мы не логируем ошибку здесь, так как она будет обработана 
-            # и залогирована в глобальном exception handler'е.
-            # Но мы можем залогировать факт того, что запрос упал, если нужно.
-            # Пока просто пробрасываем.
             raise e

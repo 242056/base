@@ -18,7 +18,7 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="system")
 user_id_var: ContextVar[str] = ContextVar("user_id", default="system")
 
 
-class ContextInjectingFilter(logging.Filter):
+class ContextCatchFilter(logging.Filter):
     """
     Внедряет контекстные переменные (request_id, user_id) в LogRecord,
     чтобы JsonFormatter мог их подхватить.
@@ -98,7 +98,7 @@ def init_logging() -> None:
 
     
     sensitive_filter = SensitiveDataFilter()
-    context_filter = ContextInjectingFilter()
+    context_filter = ContextCatchFilter()
 
     for handler in handlers:
         handler.setFormatter(formatter)

@@ -75,12 +75,12 @@ class RedisCache:
 
             # Используем pipeline для атомарности добавления в кеш и индекс
             async with self.client.pipeline(transaction=True) as pipe:
-                await pipe.set(key, json_value, ex=ttl)
+                pipe.set(key, json_value, ex=ttl)
                 
                 # Добавляем ключ в индексное множество
                 index_key = make_cache_index_key(user_id, resource)
-                await pipe.sadd(index_key, key)
-                await pipe.expire(index_key, ttl) # Продлеваем жизнь индекса
+                pipe.sadd(index_key, key)
+                pipe.expire(index_key, ttl) # Продлеваем жизнь индекса
                 
                 await pipe.execute()
             
