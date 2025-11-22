@@ -22,12 +22,13 @@ class Settings:
     APP_ENV: str = os.getenv("APP_ENV", "dev")
     CACHE_ENABLED: bool = os.getenv("CACHE_ENABLED", "true").lower() == "true"
     CACHE_TTL_TASKS_SECONDS: int = int(os.getenv("CACHE_TTL_TASKS_SECONDS", "900"))
+    CACHE_MAX_BYTES: int = int(os.getenv("CACHE_MAX_BYTES", "1048576"))
     CACHE_TTL_TASKS: int = os.getenv("CACHE_TTL_TASKS", 900)
     CACHE_TTL_PREVIEW: int = os.getenv("CACHE_TTL_PREVIEW", 300)
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT: str = os.getenv("LOG_FORMAT", "json")
     LOG_FILE_PATH: str = os.getenv("LOG_FILE_PATH", "logs/app.log")
-    LOG_ROTATE_MB: int = os.getenv("LOG_BACKUP_COUNT", 10)
+    LOG_ROTATE_MB: int = os.getenv("LOG_ROTATE_MB", 10)
     LOG_BACKUP_COUNT: int = os.getenv("LOG_BACKUP_COUNT", 5)
 
     @property

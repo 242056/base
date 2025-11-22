@@ -30,4 +30,9 @@ async def get_current_user(
     user = await users.get_by_id(payload["sub"])
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    
+    # Устанавливаем user_id в контекст для логирования
+    from src.app.core.logging import user_id_var
+    user_id_var.set(user["id"])
+    
     return user
