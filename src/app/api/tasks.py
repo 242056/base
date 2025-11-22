@@ -11,8 +11,7 @@ from src.app.models.tasks import TaskCreate, TaskOut, TaskUpdate
 from bson.errors import InvalidId
 
 
-from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi import Request, Response
 from src.app.cache.service import get_cached_response, set_cached_response
 from src.app.cache.redis import cache
 from src.app.core.config import settings
@@ -32,6 +31,7 @@ async def create_task(
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(
         request: Request,
+        response: Response,
         tasks: TasksRepository = Depends(get_tasks_repo),
         user=Depends(get_current_user),
         date: Optional[date_cls] = Query(default=None),
@@ -58,6 +58,7 @@ async def list_tasks(
         path=request.url.path,
         query_params=query_params
     )
+
     # Проверяем кеш
     cached_data, is_hit = await get_cached_response(
         request=request,
@@ -65,26 +66,18 @@ async def list_tasks(
         ttl=settings.CACHE_TTL_TASKS_SECONDS,
         force_refresh=force_refresh
     )
-    if is_hit:
-        response = JSONResponse(content=cached_data)
-        response.headers["X-Cache-Hit"] = str(is_hit).lower()
-        return response
+    if is_hit and cached_data is not None:
+        response.headers["X-Cache-Hit"] = "true"
+        return cached_data
 
     # Обрабатываем запрос
     user_tasks = await tasks.list(user["id"], date_eq=date, type_eq=type, q=q)
-    if not user_tasks:
-        raise HTTPException(
-            status_code=404,
-            detail="No tasks found",
-        )
 
-    # Сохраняем в кеш (user_tasks уже список словарей)
+    # Сохраняем в кеш
     await set_cached_response(cache_key, user_tasks, ttl=settings.CACHE_TTL_TASKS_SECONDS)
-    # Возвращаем ответ с заголовком
 
-    response = JSONResponse(content=user_tasks)
-    response.headers["X-Cache-Hit"] = str(False).lower()
-    return response
+    response.headers["X-Cache-Hit"] = "false"
+    return user_tasks
 
 @router.get("/{task_id}", response_model=TaskOut)
 async def get_task(task_id: str, tasks: TasksRepository = Depends(get_tasks_repo), user=Depends(get_current_user)):

@@ -12,7 +12,9 @@ from src.app.api.auth import router as auth_router
 from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
+from src.app.core.logging import init_logging, stop_logging
 from src.app.db.mongo import close_mongo, init_mongo
+
 
 app = FastAPI(
     title="Student Planner API",
@@ -55,6 +57,7 @@ async def ui_tasks():
 
 @app.on_event("startup")
 async def on_startup() -> None:
+    init_logging()
     await cache.connect()
     if os.getenv("DISABLE_MONGO_STARTUP") != "1":
         await init_mongo(app)
@@ -65,3 +68,4 @@ async def on_shutdown() -> None:
     await cache.disconnect()
     if os.getenv("DISABLE_MONGO_STARTUP") != "1":
         await close_mongo(app)
+    stop_logging()
