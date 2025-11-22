@@ -42,8 +42,6 @@ class ImportTaskOut(BaseModel):
 
 
 class ImportResult(BaseModel):
-    model_config = {"from_attributes": True}
-    
     imported: int
     skipped: int
     details: list[ImportTaskOut]

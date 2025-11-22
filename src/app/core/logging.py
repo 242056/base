@@ -141,13 +141,13 @@ def init_logging() -> None:
         )
 
     
-    sensitive_filter = SensitiveDataFilter()
     context_filter = ContextCatchFilter()
+    sensitive_filter = SensitiveDataFilter()
 
     for handler in handlers:
         handler.setFormatter(formatter)
-        handler.addFilter(context_filter)  
-        handler.addFilter(sensitive_filter) 
+        handler.addFilter(context_filter)  # Первым - контекстный фильтр
+        handler.addFilter(sensitive_filter) # Вторым - фильтр безопасности
         handler.setLevel(settings.LOG_LEVEL)
 
     _queue_listener = logging.handlers.QueueListener(_log_queue, *handlers, respect_handler_level=True)
