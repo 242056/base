@@ -146,7 +146,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 async def get_current_user(
     credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(bearer_scheme)],
-    users: Annotated["UsersRepository", Depends(get_users_repo)],
+    users=Depends(get_users_repo),
 ):
     """Получает текущего авторизованного пользователя."""
     from src.app.db.repositories import UsersRepository
