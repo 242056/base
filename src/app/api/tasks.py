@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 from datetime import date as date_cls
-from typing import Optional
+from typing import Annotated, Optional
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
-from src.app.core.deps import get_current_user
-from src.app.db.mongo import get_tasks_repo
+from src.app.core.deps import get_current_user, get_tasks_repo
 from src.app.db.repositories import TasksRepository
 from src.app.models.tasks import TaskCreate, TaskOut, TaskUpdate
 from src.app.cache.service import get_cached_response, set_cached_response, invalidate_user_cache
 from src.app.core.config import settings
+
 
 router = APIRouter()
 logger = logging.getLogger("api")

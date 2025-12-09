@@ -18,30 +18,48 @@ from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
 from src.app.core.logging import init_logging, stop_logging
-from src.app.db.mongo import close_mongo, init_mongo
+from src.app.core.deps import init_dependencies, close_dependencies, create_mongo_indexes
+from src.app.services.scheduler import scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Startup
     init_logging()
-    await cache.connect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await init_mongo(app)
     
-    yield
+    # Инициализация пулов соединений (DI)
+    await init_dependencies()
+    
+    # Создание индексов MongoDB
     if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await close_mongo(app)
+        from src.app.core.deps import _mongo_client
+        if _mongo_client is not None:
+            db = _mongo_client[settings.MONGO_DB]
+            await create_mongo_indexes(db)
+    
+    # Legacy Redis connection (для обратной совместимости)
+    await cache.connect()
+    
+    # Запуск планировщика фоновых задач
+    scheduler.start()
+
+    yield
+    
+    # Shutdown
+    scheduler.shutdown()
     await cache.disconnect()
+    await close_dependencies()
     stop_logging()
 
 
 app = FastAPI(
     title="Student Planner API",
-    version="0.2.0",
+    version="0.3.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
     lifespan=lifespan,
 )
+
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -58,6 +76,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={"detail": "Internal Server Error"}
     )
+
 
 app.add_middleware(
     CORSMiddleware,

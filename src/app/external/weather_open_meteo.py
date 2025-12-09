@@ -1,18 +1,26 @@
 import httpx
 from typing import Any
-from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
+
 class WeatherImporter(ExternalImporter):
-    """Импортер погоды из Open-Meteо API."""
+    """Импортер погоды из Open-Metеo API."""
+
+    def __init__(self, http_client: httpx.AsyncClient):
+        """
+        Инициализация с HTTP-клиентом (DI).
+        
+        Args:
+            http_client: Асинхронный HTTP-клиент из DI
+        """
+        self.client = http_client
 
     async def fetch_raw(self, **kwargs) -> dict | list:
         lat = kwargs.get("lat")
         lon = kwargs.get("lon")
         days = kwargs.get("days", 7)
-        request_id = kwargs.get("request_id")
 
         params = {
             "latitude": lat,
@@ -20,10 +28,9 @@ class WeatherImporter(ExternalImporter):
             "daily": "temperature_2m_max,temperature_2m_min",
             "forecast_days": days
         }
-        async with create_http_client(request_id=request_id) as client:
-            response = await client.get(WEATHER_URL, params=params)
-            response.raise_for_status()
-            return response.json()
+        response = await self.client.get(WEATHER_URL, params=params)
+        response.raise_for_status()
+        return response.json()
 
     def normalize(self, raw: dict | list, **kwargs) -> list[dict[str, Any]]:
         lat = kwargs.get("lat", 0.0)

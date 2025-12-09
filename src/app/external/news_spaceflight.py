@@ -1,17 +1,28 @@
 from typing import Any
-from src.app.core.http import create_http_client
+import httpx
 import hashlib
 from datetime import date
 from src.app.external.base import ExternalImporter
 
 SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles/"
 
+
 class NewsImporter(ExternalImporter):
+    """Импортер новостей из Spaceflight News API."""
+
+    def __init__(self, http_client: httpx.AsyncClient):
+        """
+        Инициализация с HTTP-клиентом (DI).
+        
+        Args:
+            http_client: Асинхронный HTTP-клиент из DI
+        """
+        self.client = http_client
+
     async def fetch_raw(self, **kwargs) -> dict | list:
         q = kwargs.get("q")
         from_date = kwargs.get("from_date")
         limit = kwargs.get("limit", 20)
-        request_id = kwargs.get("request_id")
 
         if not q or not isinstance(q, str):
             raise ValueError("Parameter 'q' must be a non-empty string")
@@ -22,10 +33,9 @@ class NewsImporter(ExternalImporter):
                 raise ValueError("Parameter 'from_date' must be a date object")
             params["published_at_gte"] = f"{from_date.isoformat()}T00:00:00Z"
 
-        async with create_http_client(request_id=request_id) as client:
-            response = await client.get(SPACEFLIGHT_URL, params=params)
-            response.raise_for_status()
-            return response.json()
+        response = await self.client.get(SPACEFLIGHT_URL, params=params)
+        response.raise_for_status()
+        return response.json()
 
     def normalize(self, raw: dict | list, **kwargs) -> list[dict[str, Any]]:
         tasks = []
