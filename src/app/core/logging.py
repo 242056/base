@@ -10,8 +10,6 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Optional
 
-from pythonjsonlogger import jsonlogger
-
 from src.app.core.config import settings
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="system")
@@ -146,8 +144,8 @@ def init_logging() -> None:
 
     for handler in handlers:
         handler.setFormatter(formatter)
-        handler.addFilter(context_filter)  # Первым - контекстный фильтр
-        handler.addFilter(sensitive_filter) # Вторым - фильтр безопасности
+        handler.addFilter(context_filter)  
+        handler.addFilter(sensitive_filter) 
         handler.setLevel(settings.LOG_LEVEL)
 
     _queue_listener = logging.handlers.QueueListener(_log_queue, *handlers, respect_handler_level=True)
